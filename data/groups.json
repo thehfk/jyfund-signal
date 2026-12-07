@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T03:46:02.978Z",
+  "updatedAt": "2026-12-07T03:46:09.647Z",
   "groups": [
     {
       "id": "default",
@@ -29,7 +29,8 @@
       "tickers": [
         "TSLA",
         "SPCX",
-        "ANT"
+        "ANT",
+        "UHS"
       ]
     }
   ],
