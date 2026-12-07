@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-08-24T13:38:12.067Z",
+  "updatedAt": "2026-12-07T03:36:33.597Z",
   "groups": [
     {
       "id": "default",
@@ -22,7 +22,12 @@
         "AMZN",
         "PLTR"
       ]
+    },
+    {
+      "id": "g1796614582025",
+      "name": "26겨울 팀오호츠크",
+      "tickers": []
     }
   ],
-  "selectedGroupId": "g1787275540464"
+  "selectedGroupId": "g1796614582025"
 }
