@@ -75,7 +75,7 @@ def fetch_ohlcv(ticker: str, range_: str = "1y", interval: str = "1d") -> dict |
         out["l"].append(round(lows[i], 4) if i < len(lows) and lows[i] is not None else c)
         out["c"].append(round(c, 4))
         out["v"].append(int(vols[i]) if i < len(vols) and vols[i] is not None else 0)
-    return out if len(out["c"]) >= 30 else None
+    return out if len(out["c"]) >= 5 else None
 
 
 # ────────────────────────── 지표 ──────────────────────────
@@ -352,6 +352,41 @@ def analyze_ticker(
     vix_c: list[float],
 ) -> dict:
     o, h, l, c, v = ohlcv["o"], ohlcv["h"], ohlcv["l"], ohlcv["c"], ohlcv["v"]
+
+    # 거래일 30일 미만 = 신규 상장. 지표 계산 불가라서 최소 정보만 담은 stub 리턴.
+    if len(c) < 30:
+        change1d = pct_return(c, 1) if len(c) >= 2 else 0.0
+        return {
+            "ticker": ticker,
+            "score": None,
+            "state": "NEW",
+            "confidence": "n/a",
+            "newListing": True,
+            "barsAvailable": len(c),
+            "price": {
+                "current": round(c[-1], 2),
+                "ma20": None,
+                "ma50": None,
+                "ma200": None,
+                "change1d": round(change1d or 0, 2),
+            },
+            "volume": {
+                "today": v[-1] if v else 0,
+                "avg20": None,
+                "rvol": 0,
+                "quality": "NEUTRAL",
+            },
+            "factors": {"trend": 0, "pullback": 0, "volume": 0, "reversal": 0, "rs": 0, "market": 0, "rr": 0},
+            "trigger": {"early": 0, "confirm": 0, "trend": 0, "invalidation": 0},
+            "chart": {
+                "labels": ohlcv["t"],
+                "close": [round(x, 2) for x in c],
+                "volume": v,
+                "ma20": [None] * len(c),
+                "ma50": [None] * len(c),
+                "ma200": [None] * len(c),
+            },
+        }
 
     trend_s = factor_trend(c)
     pullback_s = factor_pullback(c)

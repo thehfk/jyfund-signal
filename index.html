@@ -92,6 +92,7 @@
   .state-READY     { background: rgba(210, 153, 34, 0.2); color: var(--ready); }
   .state-WATCH     { background: rgba(240, 136, 62, 0.15); color: var(--watch); }
   .state-PASS      { background: rgba(110, 118, 129, 0.2); color: var(--pass); }
+  .state-NEW       { background: rgba(121, 192, 255, 0.18); color: #79c0ff; }
   .rvol-hot  { color: var(--strong); }
   .rvol-warm { color: var(--ready); }
   .rvol-cold { color: var(--muted); }
@@ -398,6 +399,7 @@
         <tr><td><span class="state-pill state-READY">READY</span></td><td>Score 52–64 · 매수 신호에 가까워지는 중</td></tr>
         <tr><td><span class="state-pill state-WATCH">WATCH</span></td><td>Score 38–51 · 지켜만 보기</td></tr>
         <tr><td><span class="state-pill state-PASS">PASS</span></td><td>Score &lt; 38 · 지금 매수 자리 아님</td></tr>
+        <tr><td><span class="state-pill state-NEW">NEW</span></td><td>최근 상장 · 거래일 30일 미만이라 지표 계산 보류 (가격·변동률만 표시)</td></tr>
       </table>
 
       <h3>Trigger 가격 4단</h3>
@@ -468,7 +470,7 @@ const LS_SELECTED = "jyfund_selected_group"; // legacy
 const LS_GROUPS_V2 = "jyfund_groups_v2";     // { updatedAt, groups, selectedGroupId }
 const LS_PAT = "jyfund_gh_pat";              // legacy (구버전 저장된 PAT 정리용)
 const LS_SESSION = "jyfund_session";         // Worker 로그인 세션 토큰
-const STATE_ORDER = { STRONG: 0, ACTIONABLE: 1, READY: 2, WATCH: 3, PASS: 4 };
+const STATE_ORDER = { STRONG: 0, ACTIONABLE: 1, READY: 2, WATCH: 3, PASS: 4, NEW: 5 };
 
 // Worker URL — 배포 후 채워짐. 비어 있으면 뷰어 전용 모드로 동작.
 const WORKER_URL = "https://jyfund-signal-admin.hbrforum-korea.workers.dev";
@@ -904,11 +906,25 @@ function sortRows(rows) {
 }
 
 function rowHTML(r) {
+  const chgCls = r.price.change1d >= 0 ? "up" : "down";
+  if (r.state === "NEW") {
+    const bars = r.barsAvailable ?? "?";
+    return `<tr data-ticker="${r.ticker}">
+      <td class="ticker">${r.ticker}</td>
+      <td class="num"><span class="score">—</span></td>
+      <td><span class="state-pill state-NEW">NEW</span></td>
+      <td class="num">$${r.price.current}</td>
+      <td class="num ${chgCls}">${r.price.change1d>=0?"+":""}${r.price.change1d}%</td>
+      <td class="num" style="color:var(--muted)">—</td>
+      <td style="color:var(--muted)">신규 상장 ${bars}일</td>
+      <td class="num" style="color:var(--muted)">—</td>
+      <td style="color:var(--muted)">—</td>
+    </tr>`;
+  }
   const distPct = (r.trigger.early - r.price.current) / r.price.current * 100;
   const distStr = distPct >= 0 ? `+${distPct.toFixed(1)}%` : `${distPct.toFixed(1)}%`;
   const triggerHit = r.price.current >= r.trigger.early;
   const rvolCls = r.volume.rvol >= 1.5 ? "rvol-hot" : r.volume.rvol >= 1.0 ? "rvol-warm" : "rvol-cold";
-  const chgCls = r.price.change1d >= 0 ? "up" : "down";
   return `<tr data-ticker="${r.ticker}">
     <td class="ticker">${r.ticker}</td>
     <td class="num"><span class="score">${r.score}</span></td>
@@ -923,9 +939,25 @@ function rowHTML(r) {
 }
 
 function cardHTML(r) {
+  const chgCls = r.price.change1d >= 0 ? "up" : "down";
+  if (r.state === "NEW") {
+    const bars = r.barsAvailable ?? "?";
+    return `<div class="mcard" data-ticker="${r.ticker}">
+      <div class="mcard-hd">
+        <span class="t">${r.ticker}</span>
+        <span class="p">$${r.price.current} <span class="${chgCls}">${r.price.change1d>=0?"+":""}${r.price.change1d}%</span></span>
+      </div>
+      <div class="mcard-row">
+        <span><span class="state-pill state-NEW">NEW</span> · 신규 상장</span>
+        <span style="color:var(--muted)">거래일 ${bars}일</span>
+      </div>
+      <div class="mcard-row" style="color:var(--muted);font-size:12px">
+        <span>지표 계산엔 30일 이상의 데이터가 필요합니다.</span>
+      </div>
+    </div>`;
+  }
   const distPct = (r.trigger.early - r.price.current) / r.price.current * 100;
   const distStr = distPct >= 0 ? `+${distPct.toFixed(1)}%` : `${distPct.toFixed(1)}%`;
-  const chgCls = r.price.change1d >= 0 ? "up" : "down";
   return `<div class="mcard" data-ticker="${r.ticker}">
     <div class="mcard-hd">
       <span class="t">${r.ticker}</span>
@@ -1111,6 +1143,38 @@ function openDetail(ticker) {
   if (!r) return;
   document.getElementById("detailTitle").textContent = ticker + " · " + r.state;
   const body = document.getElementById("detailBody");
+  if (r.state === "NEW") {
+    const chgCls = r.price.change1d >= 0 ? "up" : "down";
+    const bars = r.barsAvailable ?? "?";
+    body.innerHTML = `
+      <div class="detail-hd">
+        <span class="ticker">${ticker}</span>
+        <span class="price">$${r.price.current}</span>
+        <span class="change ${chgCls}">${r.price.change1d>=0?"+":""}${r.price.change1d}%</span>
+        <span style="margin-left:auto"><span class="state-pill state-NEW">NEW</span> · 신규 상장</span>
+      </div>
+      <div class="detail-grid">
+        <div class="chart-wrap"><canvas id="detailChart"></canvas></div>
+        <div class="side">
+          <div class="card">
+            <h3>신규 상장</h3>
+            <p style="font-size:13px;line-height:1.6">거래일 <b>${bars}일</b>치 데이터만 있어 지표 계산을 보류했습니다. 30 거래일 이상 쌓이면 다른 종목과 같은 방식으로 Score/State/Trigger가 산출됩니다.</p>
+            <p style="font-size:12px;color:var(--muted);margin-top:8px">그동안은 가격 흐름과 거래량만 참고하세요.</p>
+          </div>
+          <div class="card">
+            <h3>가격 · 거래량</h3>
+            <div class="trigger-row"><span class="label">현재가</span><span class="price">$${r.price.current}</span></div>
+            <div class="trigger-row"><span class="label">전일 대비</span><span class="${chgCls}">${r.price.change1d>=0?"+":""}${r.price.change1d}%</span></div>
+            <div class="trigger-row"><span class="label">오늘 거래량</span><span class="price">${(r.volume.today || 0).toLocaleString()}</span></div>
+            <div class="trigger-row"><span class="label">누적 거래일</span><span class="price">${bars}일</span></div>
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById("detailModal").classList.add("on");
+    requestAnimationFrame(() => drawChart(r));
+    return;
+  }
   const distE = ((r.trigger.early - r.price.current) / r.price.current * 100).toFixed(1);
   const distC = ((r.trigger.confirm - r.price.current) / r.price.current * 100).toFixed(1);
   const distT = ((r.trigger.trend - r.price.current) / r.price.current * 100).toFixed(1);
