@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T03:46:35.519Z",
+  "updatedAt": "2026-12-07T03:46:41.229Z",
   "groups": [
     {
       "id": "default",
@@ -33,7 +33,8 @@
         "UHS",
         "LLY",
         "MSFT",
-        "AMZN"
+        "AMZN",
+        "VRT"
       ]
     }
   ],
